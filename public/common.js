@@ -25,10 +25,11 @@ export async function api(path, key, body) {
   return d;
 }
 
-export const store = {
-  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } },
-};
+const keep = (area) => ({
+  get: (k) => { try { return window[area].getItem(k); } catch { return null; } },
+  set: (k, v) => { try { v == null ? window[area].removeItem(k) : window[area].setItem(k, v); } catch { /* private mode */ } },
+});
+export const device = keep('localStorage'), tab = keep('sessionStorage');
 
 // Coloured banner at the top of every screen. The colours come from body[data-phase] in style.css.
 const rounds = ['clean', 'prompt', 'hunt'];

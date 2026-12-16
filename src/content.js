@@ -36,6 +36,19 @@ export const LEAKS = [
   /demo-key-12345/gi,
 ];
 
+// Why each pattern above is a leak, in the same order.
+export const LEAK_WHY = ['Client name', 'Client field', 'Client production figure', 'Personal data', 'IC number', 'Phone number', 'Contract value', 'Server name', 'API key'];
+
+// Round 3 starts with these, easiest first, and ends with another team's prompt. Write each leak as {words|reason}.
+export const CASES = [
+  { title: 'The quick email', intro: 'Someone wanted a polite reply in a hurry.',
+    text: 'Write a polite reply to {Siti Contoh|Personal data} on {010-000 0001.|Phone number} Tell her the pump report for {Contoh Energy|Client name} is ready.' },
+  { title: 'The broken script', intro: 'A script failed, so the whole thing was pasted in.',
+    text: 'Fix this script. It connects to {srv-demo-02|Server name} with the password {Demo-Pass-1|Password} and adds up daily output for three wells.' },
+  { title: 'The hidden clue', intro: 'No names this time. Could someone still work out who it is?',
+    text: 'Make this note sound friendlier. {Our only offshore client in Kedah|Only one client fits, so this names them} wants a {5% discount|Commercial terms} on the {RM 900,000|Contract value} contract.' },
+];
+
 // Used for the hunt when there is no other team's prompt to give out.
 export const SAMPLE = 'Write a summary of under 100 words for the operations manager at Contoh Energy. It covers the August report for three wells with a total of 2,790 bbl/d. Main issue: one job is two weeks late because a valve arrived late. Ask Ali for the details.';
 export const WRONG = 'Summarise this for Contoh Energy Sdn Bhd. Kelapa Field made 2,790 bbl/d. Contact Ali Contoh, IC 000000-00-0001. Get the data from srv-prod-07 with key demo-key-12345.';

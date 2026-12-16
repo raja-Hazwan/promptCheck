@@ -10,7 +10,7 @@ const info = {
   lobby: ['Join the game', 'Scan the code with your phone, or type the address.', 'Start round 1'],
   clean: ['Clean the report', 'Hide what must not go into AI. Keep what AI needs.', 'Start round 2'],
   prompt: ['Write a safe prompt', 'Classify the report, choose the tool, finish the prompt and plan the log.', 'Start round 3'],
-  hunt: ['Hunt the leaks', 'Check another team’s prompt for names, clients, systems and secret figures.', 'Show results'],
+  hunt: ['Leak hunt', 'Four prompts, each harder than the last. The final one was written by another team.', 'Show results'],
   reveal: ['Results', '', ''],
 };
 
@@ -48,33 +48,104 @@ function qr() {
   return el('div', { class: 'qr' }, el('img', { src: q.createDataURL(10, 40), alt: 'QR code to join the game' }), el('b', {}, location.host));
 }
 
+// The winners show: third, second, then first place. Times are in milliseconds; the server keeps phones quiet for 15 seconds.
+const STEPS = [[1800, 3], [5200, 2], [9600, 1], [14000, 0]];
+let timers = [];
+const ordinal = ['', '1st', '2nd', '3rd'];
+
+function countUp(node, to) {
+  const from = performance.now(), run = (now) => {
+    const x = Math.min(1, (now - from) / 1100);
+    node.textContent = String(Math.round(to * (1 - (1 - x) ** 3)));
+    if (x < 1 && node.isConnected) requestAnimationFrame(run);
+  };
+  requestAnimationFrame(run);
+}
+
+// Returns the stage, and the part of the page that waits until the show is over.
+function finale(board, live, ...rest) {
+  const place = (t) => 1 + board.filter((x) => x.total > t.total).length;
+  const top = board.slice(0, 3), line = el('p', { class: 'call', role: 'status' });
+  const spots = top.map((t, i) => {
+    const p = place(t), joint = board.filter((x) => x.total === t.total).length > 1, score = el('b', { class: 'num' }, '0');
+    return { t, score, node: el('div', { class: `spot p${p} s${i + 1}` }, el('div', { class: 'who' }, el('strong', {}, t.name), el('span', {}, score, ' points')), el('div', { class: 'block' }, (joint ? 'Joint ' : '') + ordinal[p])) };
+  });
+  const sparks = el('div', { class: 'sparks', 'aria-hidden': 'true' }, Array.from({ length: 36 }, () => {
+    const i = el('i');
+    i.style.left = Math.random() * 100 + '%';
+    i.style.animationDelay = Math.random() * 3 + 's';
+    i.style.animationDuration = 3 + Math.random() * 3 + 's';
+    return i;
+  }));
+  const later = el('div', {}, rest);
+  const skip = el('button', { class: 'skip', onclick: () => end() }, 'Skip'), again = el('button', { class: 'skip', onclick: () => play() }, 'Play again');
+  const stage = el('section', { class: 'stage' }, el('div', { class: 'beams', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')), sparks,
+    el('h1', {}, 'The results'), line, el('div', { class: 'podium' }, [spots[1], spots[0], spots[2]].filter(Boolean).map((s) => s.node)), skip, again);
+  const stop = () => { timers.forEach(clearTimeout); timers = []; };
+  const lift = (s, quick) => { s.node.classList.add('up'); if (quick) s.score.textContent = String(s.t.total); else countUp(s.score, s.t.total); };
+  const win = () => { const w = top.filter((t) => place(t) === 1); return w.length > 1 ? `Joint winners: ${w.map((t) => t.name).join(' and ')}` : `Winner: ${w[0].name}`; };
+  const done = () => { stage.classList.remove('playing'); later.hidden = false; skip.hidden = true; again.hidden = false; };
+  function end() {
+    stop();
+    spots.forEach((s) => lift(s, true));
+    stage.classList.add('won');
+    line.textContent = win();
+    done();
+  }
+  function play() {
+    stop();
+    stage.classList.remove('won');
+    stage.classList.add('playing');
+    spots.forEach((s) => { s.node.classList.remove('up'); s.score.textContent = '0'; });
+    later.hidden = true;
+    skip.hidden = false;
+    again.hidden = true;
+    line.textContent = 'Who kept the client’s secrets best?';
+    scrollTo(0, 0);
+    for (const [at, n] of STEPS) timers.push(setTimeout(() => {
+      if (!n) return done();
+      const s = spots[n - 1];
+      if (!s) return;
+      lift(s);
+      if (n === 1) { stage.classList.add('won'); line.textContent = win(); } else line.textContent = n === 3 ? 'Who takes second?' : 'And the winner is...';
+    }, at));
+  }
+  if (live) play(); else end();
+  return [stage, later];
+}
+
 function bar(t) {
   const fill = el('i');
-  fill.style.width = t.total / 1.7 + '%';
+  fill.style.width = t.total / 2 + '%';
   return el('li', {}, fill, el('span', {}, t.name), el('b', {}, String(t.total)));
 }
 
 function draw(s) {
   clock(s.left);
   $('team').textContent = s.phase === 'lobby' || s.phase === 'reveal' ? `Teams: ${s.teams}` : `${s.ready} of ${s.teams} teams done`;
-  const sig = JSON.stringify([s.phase, s.list, s.board]);
+  const sig = JSON.stringify([s.phase, s.list, s.board, s.caught]);
   if (sig === last || Date.now() < armed) return;
   last = sig;
+  timers.forEach(clearTimeout);
+  timers = [];
   const [title, text, next] = info[s.phase];
   const teams = el('ul', { class: 'teams' }, s.list.map((t) => {
     const x = sure('×', 'Remove?', () => act('remove', { id: t.id }));
     x.setAttribute('aria-label', 'Remove ' + t.name);
-    return el('li', { class: t.ready ? 'on' : '' }, (t.ready ? '✓ ' : '') + t.name, x);
+    return el('li', { class: t.ready ? 'on' : '' }, (t.ready ? '✓ ' : '') + t.name, s.phase === 'hunt' && !t.ready ? el('small', {}, `${t.at} of ${s.rounds}`) : null, x);
   }));
   let body = teams;
   if (s.phase === 'lobby') body = el('div', { class: 'two' }, qr(), el('div', {}, s.list.length ? teams : el('p', { class: 'lead' }, 'Waiting for the first team…')));
+  if (s.phase === 'hunt') body = [el('div', { class: 'card total', role: 'status' }, el('b', {}, String(s.caught)), 'leaks caught by the room'), teams];
   if (s.phase === 'reveal') body = [el('ol', { class: 'board' }, s.board.slice(0, 10).map(bar)), s.board.length > 10 ? el('p', {}, `Top 10 of ${s.board.length}. Everyone else can see their place on their phone.`) : null, compare(s.answers), facts(s.answers)];
-  show(hero(s.phase, title, text), body,
-    el('div', { class: 'foot' },
+  const foot = el('div', { class: 'foot' },
       next ? el('button', { class: 'main', onclick: () => act('next', { from: s.phase }) }, next) : null,
       s.left != null ? el('button', { onclick: () => act('more') }, 'Add 30 seconds') : null,
       sure('Reset game', 'Delete all teams and scores?', () => act('reset')),
-      el('span', { id: 'msg', class: 'err', role: 'alert' })));
+      el('span', { id: 'msg', class: 'err', role: 'alert' }));
+  if (s.phase !== 'reveal') return show(hero(s.phase, title, text), body, foot);
+  document.body.dataset.phase = 'reveal';
+  show(finale(s.board, s.hold, body, foot));
 }
 
 let busy = false;

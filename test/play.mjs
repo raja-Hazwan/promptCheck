@@ -34,15 +34,31 @@ await call('save', b.token, { phase: 'prompt', cls: 2, tool: 99, log: [1], fills
 
 await host('next', { from: 'prompt' });
 s = await call('state', a.token); // Alpha reviews Beta
-const at = (w) => s.words.findIndex((x) => x.startsWith(w));
-await call('save', a.token, { phase: 'hunt', flags: [at('Contoh'), at('2,790'), at('Ali')] });
-await call('save', b.token, { phase: 'hunt', none: true, flags: [] });
+assert.ok(s.mine.includes('three wells') && s.results.length === 0 && !/leaks|why/.test(JSON.stringify(s.next)), 'answers stay hidden until a prompt is checked');
+const hunt = async (team, marks) => { // "none", or the first letters of the words to tap
+  const now = await call('state', team.token);
+  const flags = marks === 'none' ? [] : marks.map((m) => now.next.words.findIndex((w) => w.startsWith(m)));
+  return call('check', team.token, { n: now.n, flags, none: marks === 'none' });
+};
+assert.equal((await call('check', a.token, { n: 0, flags: [] })).status, 400, 'an empty check is refused');
+s = await hunt(a, ['Siti', '010', 'Contoh']);
+assert.deepEqual([s.results[0].points, s.results[0].found, s.caught], [7, 2, 2], 'two words of one leak count once; the client is missed');
+assert.equal((await call('check', a.token, { n: 0, flags: [1] })).status, 409, 'a prompt is checked only once');
+assert.equal((await hunt(a, ['srv', 'Demo', 'Fix'])).results[1].points, 8, 'a wrong tap costs 2');
+assert.equal((await hunt(a, 'none')).results[2].points, 0);
+s = await hunt(a, ['Contoh', '2,790', 'Ali']); // the last prompt is Beta's
+assert.deepEqual([s.results[3].points, s.next, s.done], [20, null, true]);
+await hunt(b, ['Energy']);
+await call('save', b.token, { phase: 'hunt', n: 1, flags: [6] }); // not handed in before time runs out
 
 const r = await host('next', { from: 'hunt' });
 const by = Object.fromEntries(r.board.map((t) => [t.name, t]));
-assert.deepEqual([by.Alpha.clean, by.Alpha.prompt, by.Alpha.hunt, by.Alpha.total], [90, 60, 20, 170]);
-assert.deepEqual([by.Beta.clean, by.Beta.prompt, by.Beta.hunt, by.Beta.leaks], [5, 5, 20, 3]);
+assert.deepEqual([by.Alpha.clean, by.Alpha.prompt, by.Alpha.hunt, by.Alpha.total], [90, 60, 35, 185]);
+assert.deepEqual([by.Beta.clean, by.Beta.prompt, by.Beta.hunt, by.Beta.leaks], [5, 5, 8, 3]);
 assert.equal(by['<b>Gamma</b>'].total, 0);
+s = await call('state', a.token);
+assert.ok(s.hold && !s.score && !s.answers, 'phones wait while the winners are shown');
+await new Promise((ok) => setTimeout(ok, 15100));
 assert.equal((await call('state', a.token)).place, 1);
 assert.equal((await host('reset')).teams, 0);
 console.log('All game checks passed');
