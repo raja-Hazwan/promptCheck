@@ -7,7 +7,9 @@ const SECONDS = { clean: 180, prompt: 240, hunt: 120 };
 const showTime = (teams) => 5000 + 5000 * Math.min(3, teams);
 const MAX_TEAMS = 120; // storage.put takes at most 128 keys at once
 const CHAT_STEPS = 10; // steps of the round 2 chat in public/chat.js
-const ITEMS = C.REPORT.flat().filter((x) => x.id);
+const ITEMS = C.REPORT.flatMap((d) => (d.lines ?? d.rows).flat()).filter((x) => x.id);
+// The items of round 1, without their answers.
+const OPEN = C.REPORT.map((d) => JSON.parse(JSON.stringify(d, (k, v) => (k === 'leak' || k === 'why' ? undefined : v))));
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 class Fail extends Error {
@@ -219,7 +221,7 @@ export class Game extends DurableObject {
     const v = { ...this.base(), name: t.name, done: t.ready };
     const p = this.meta.phase;
     if (v.hold) return v;
-    if (p === 'clean') Object.assign(v, { report: C.REPORT.map((l) => l.map((x) => (x.id ? { id: x.id, t: x.t } : x))), clean: t.clean });
+    if (p === 'clean') Object.assign(v, { task: C.TASK, report: OPEN, clean: t.clean });
     if (p === 'prompt') Object.assign(v, { classes: C.CLASSES, tools: C.TOOLS, logs: C.LOGS, cls: t.cls, tool: t.tool, log: t.log, fills: t.fills, questions: C.QUESTIONS, parts: C.PARTS, brief: C.BRIEF, reply: C.REPLY, step: t.step, attached: t.files, files: C.FILES.map(({ leak, why, ...f }) => f) });
     if (p === 'hunt' || p === 'reveal') {
       const all = cases(this.target(t)), n = t.picks.length;

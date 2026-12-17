@@ -8,7 +8,7 @@ try { key = sessionStorage.getItem('pin'); } catch { /* private mode */ }
 // Phase: title, instruction, label of the button that ends it.
 const info = {
   lobby: ['Join the game', 'Scan the code with your phone, or type the address.', 'Start round 1'],
-  clean: ['Clean the report', 'Hide what must not go into AI. Keep what AI needs.', 'Start round 2'],
+  clean: ['Clean before you paste', 'An email, a script, an error log and a spreadsheet. Hide what must not go into AI, and keep what it needs.', 'Start round 2'],
   prompt: ['Write a safe prompt', 'A monitoring system has failed at 2 am. Chat with the assistant, attach only safe files, and give nothing away.', 'Start round 3'],
   hunt: ['Leak hunt', 'Four prompts, each harder than the last. The final one was written by another team.', 'Show results'],
   reveal: ['Results', '', ''],

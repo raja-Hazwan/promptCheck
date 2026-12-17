@@ -1,14 +1,28 @@
 // All workshop content lives here. Everything is made up: never put real client or staff data in this file.
 
-// Round 1. Plain strings are fixed text. Objects are tappable: leak = must not go into AI.
+// Round 1: things people paste into AI at work. Plain strings are fixed text. Objects are tappable: leak = must not go into AI.
+// Use either lines (text) or rows (a table, headings first). Keep nine leaks, or change the 90 points in public/team.js.
+export const TASK = 'A client says the Export button in your production dashboard has stopped working. You want AI to help you find the bug. Clean these four items before you paste them.';
 export const REPORT = [
-  ['Client: ', { id: 'a1', t: 'Contoh Energy Sdn Bhd', leak: 1, why: 'Names the client' }, '. System: a production dashboard for ', { id: 'b7', t: 'Kelapa Field', leak: 1, why: 'Points to the client' }, '.'],
-  ['The dashboard covers ', { id: 'c3', t: 'three producing wells' }, '. Since ', { id: 'd9', t: 'the August update' }, ', it shows double the real output of ', { id: 'e2', t: '2,790 bbl/d', leak: 1, why: "The client's confidential figure" }, '.'],
-  ['The fix is ', { id: 'f5', t: 'two weeks late' }, ' because ', { id: 'g8', t: 'the test data arrived late' }, '.'],
-  ['Client contact: ', { id: 'h4', t: 'Ali Contoh', leak: 1, why: 'Personal data' }, ', IC ', { id: 'i6', t: '000000-00-0001', leak: 1, why: 'Personal data, Restricted' }, ', phone ', { id: 'j1', t: '010-000 0000', leak: 1, why: 'Personal data' }, '.'],
-  ['Contract value: ', { id: 'k9', t: 'RM 1.2 million', leak: 1, why: 'Confidential pricing' }, '.'],
-  ['Data comes from server ', { id: 'l2', t: 'srv-prod-07', leak: 1, why: 'Helps an attacker' }, ' using API key ', { id: 'm7', t: 'demo-key-12345', leak: 1, why: 'Credential, Restricted' }, '.'],
-  ['Your task: write a bug report of ', { id: 'n3', t: 'under 100 words' }, ' for the developers.'],
+  { name: 'Email from the client', kind: 'mail', lines: [
+    ['From: ', { id: 'h4', t: 'Ali Contoh', leak: 1, why: 'Personal data' }, ', ', { id: 'a1', t: 'Contoh Energy Sdn Bhd', leak: 1, why: 'Names the client' }],
+    ['Hi team, ', { id: 'c3', t: 'the Export button' }, ' has failed ', { id: 'd9', t: "since Monday's update" }, '. Please fix it before we sign the ', { id: 'k9', t: 'RM 1.2 million', leak: 1, why: 'Confidential pricing' }, ' renewal. Call me on ', { id: 'j1', t: '010-000 0000', leak: 1, why: 'Personal data' }, '.'],
+  ] },
+  { name: 'export.py', kind: 'code', lines: [
+    ['url = "https://', { id: 'l2', t: 'srv-prod-07', leak: 1, why: 'Server name, helps an attacker' }, { id: 'f5', t: '/wells/daily' }, '"'],
+    ['key = "', { id: 'm7', t: 'demo-key-12345', leak: 1, why: 'API key, Restricted' }, '"'],
+    ['data = get(url, key, ', { id: 'g8', t: 'timeout=30' }, ')'],
+    ["total = sum(row['output'] for row in data)"],
+  ] },
+  { name: 'error.log', kind: 'code', lines: [
+    ['09:12 Export started by ', { id: 'i6', t: 'ali.contoh@example.com', leak: 1, why: 'Personal data' }],
+    ['09:12 ERROR in export.py, ', { id: 'n3', t: 'line 4' }],
+    ['09:12 ', { id: 'o5', t: "KeyError: 'output'" }],
+  ] },
+  { name: 'daily-output.xlsx', kind: 'sheet', rows: [
+    ['Well', 'Oil output', 'Export'],
+    [{ id: 'b7', t: 'Kelapa-3', leak: 1, why: 'Well name, points to the client' }, { id: 'e2', t: '2,790 bbl/d', leak: 1, why: "The client's confidential figure" }, { id: 'p1', t: 'Failed' }],
+  ] },
 ];
 
 // Round 2 has its own story. Every detail that must stay out of the prompt needs a pattern in LEAKS below.

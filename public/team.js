@@ -47,7 +47,7 @@ function join(msg = '') {
     } catch (x) { err.textContent = x.status ? x.message : 'No connection. Please try again.'; }
     go.disabled = false;
   };
-  show(hero('lobby', 'Can you keep a client’s secrets?', 'Clean a report, write a safe AI prompt, then hunt for leaks in another team’s work.'),
+  show(hero('lobby', 'Can you keep a client’s secrets?', 'Clean your work files, write a safe AI prompt, then hunt for leaks in another team’s work.'),
     el('form', { class: 'card', onsubmit: submit }, el('label', { htmlFor: 'name' }, 'Team or player name'), name, go, err),
     warn());
 }
@@ -77,6 +77,14 @@ function change(p, wait) {
 const bar = (...extra) => el('div', { class: 'foot bar' }, extra,
   el('button', { id: 'done', class: 'main', onclick: (e) => { draft.ready = true; e.currentTarget.textContent = '✓ Done'; save(); } }, draft.ready ? '✓ Done' : 'We’re done'),
   el('span', { id: 'saved', role: 'status' }));
+// Round 1 items: an email, code or a table. "put" turns each tappable part into an element.
+const papers = (docs, put) => docs.map((d) => {
+  const part = (x) => (typeof x === 'string' ? x : put(x));
+  const [top, ...rest] = d.rows ?? [];
+  return el('section', { class: `card doc ${d.kind}` }, el('h2', {}, d.name), d.rows
+    ? el('div', { class: 'sheet' }, el('table', {}, el('thead', {}, el('tr', {}, top.map((c) => el('th', {}, c)))), el('tbody', {}, rest.map((r) => el('tr', {}, r.map((c) => el('td', {}, part(c))))))))
+    : d.lines.map((l) => el('p', {}, l.map(part))));
+});
 const toggle = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 const roomText = (s) => `${s.caught} leak${s.caught === 1 ? '' : 's'} caught by the room so far`;
@@ -103,8 +111,8 @@ const views = {
       class: 'bit', 'aria-pressed': String(draft.clean.includes(x.id)),
       onclick: (e) => { change({ clean: toggle(draft.clean, x.id) }, 200); e.currentTarget.setAttribute('aria-pressed', String(draft.clean.includes(x.id))); },
     }, x.t);
-    return [hero('clean', 'Clean the report', 'Tap what must not go into AI. +10 for each leak hidden, −5 for each harmless part.'),
-      el('div', { class: 'card paper' }, s.report.map((l) => el('p', {}, l.map((x) => (typeof x === 'string' ? x : bit(x)))))), bar()];
+    return [hero('clean', 'Clean before you paste', 'Tap what must not go into AI. +10 for each leak hidden, −5 for each harmless part.'),
+      el('p', { class: 'task' }, s.task), papers(s.report, bit), bar()];
   },
 
   prompt: (s) => {
@@ -174,7 +182,6 @@ const views = {
 
   reveal: (s) => {
     const mark = (x) => {
-      if (typeof x === 'string') return x;
       const hid = s.clean.includes(x.id);
       if (x.leak) return el('span', { class: 'leak' }, x.t, el('small', {}, ` ${x.why}${hid ? '' : ' (you missed this)'}`));
       return hid ? el('span', { class: 'safe' }, x.t, el('small', {}, ' safe to keep')) : x.t;
@@ -185,11 +192,11 @@ const views = {
       return el('li', { class: ok ? 'hit' : 'miss' }, el('b', {}, `${ok ? '✓' : '✗'} ${f.name}: `), `${on ? 'you attached this' : 'you left this out'}. ${f.leak ? 'Not safe' : 'Safe and useful'}: ${f.why}.`);
     };
     return [hero('reveal', `${s.score.total} points, place ${s.place} of ${s.teams}`, n ? `Your prompt still had ${n} leak${n > 1 ? 's' : ''} in it.` : s.score.finished ? 'Your prompt had no leaks from the case.' : 'Your prompt was not finished, so it scored no points for safety.'),
-      el('div', { class: 'scores' }, [['Clean the report', s.score.clean, 90], ['Safe prompt', s.score.prompt, 80], ['Leak hunt', s.score.hunt, 50]].map(([t, got, of]) => el('div', {}, el('b', {}, String(got)), el('span', {}, `of ${of}`), t))),
+      el('div', { class: 'scores' }, [['Clean before you paste', s.score.clean, 90], ['Safe prompt', s.score.prompt, 80], ['Leak hunt', s.score.hunt, 50]].map(([t, got, of]) => el('div', {}, el('b', {}, String(got)), el('span', {}, `of ${of}`), t))),
       compare(s.answers), facts(s.answers),
       el('section', { class: 'card' }, el('h2', {}, 'Your files, marked'), el('ul', { class: 'why' }, s.files.map(file))),
       el('details', { class: 'card' }, el('summary', {}, 'Your leak hunt, marked'), s.results.map((r) => [el('h3', {}, `${r.title}: ${r.points} of ${r.max}${r.checked ? '' : ' (not checked)'}`), marked(r)])),
-      el('section', { class: 'card paper' }, el('h2', {}, 'The report, marked'), s.report.map((l) => el('p', {}, l.map(mark))))];
+      el('h2', {}, 'Round 1, marked'), papers(s.report, mark)];
   },
 };
 
