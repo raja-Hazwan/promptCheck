@@ -96,6 +96,24 @@ main:has(.playing) { padding-bottom: 0 }
 .up .block { transform: none }
 .up .who { opacity: 1; transform: none }
 .won .p1 .who { animation: glow 2.4s 1.4s ease-in-out infinite }
+.podium, .stage h1 { transition: opacity .5s }
+.showing .podium, .won.showing .call { opacity: 0 }
+.showing h1 { opacity: 0 }
+.card-up { --metal: #ffd166; position: absolute; z-index: 1; inset: 0; display: grid; align-content: center; justify-items: center; gap: 2vh; padding: 0 16px; animation: zoom .7s cubic-bezier(.2, 1.1, .3, 1) both }
+.c2 { --metal: #d5dbe8 }
+.c3 { --metal: #f0b98a }
+.card-up p { margin: 0; color: var(--metal); font-size: clamp(30px, 5vw, 64px); font-weight: 700 }
+.card-up strong { position: relative; min-width: min(80vw, 420px); max-width: 100%; padding: .04em .22em .1em; font-size: clamp(44px, 8vw, 112px); line-height: 1.1; overflow-wrap: anywhere }
+.card-up strong i { position: absolute; inset: 0; border-radius: 6px; background: #05040b; border: 2px solid var(--metal); transform-origin: right; transition: transform .7s cubic-bezier(.7, 0, .2, 1) }
+.card-up.open strong i { transform: scaleX(0) }
+.card-up span { font-size: clamp(22px, 2.6vw, 34px); opacity: 0; transition: opacity .5s .5s }
+.card-up.open span { opacity: 1 }
+.card-up .num { color: var(--metal); font-size: clamp(46px, 7vw, 96px) }
+.c1:not(.open) strong i { animation: wait-bar 1s ease-in-out infinite }
+.c1.open strong { text-shadow: 0 0 44px #ffd16699 }
+.stage::after { content: ''; position: absolute; z-index: 2; inset: 0 auto 0 50%; width: 100vw; transform: translateX(-50%); background: radial-gradient(circle, #fff2c6, #ffd16666 45%, #ffd16600 75%); opacity: 0; pointer-events: none }
+.flash::after { animation: flash 1.1s ease-out }
+.stage .skip { z-index: 3 }
 .beams { position: absolute; z-index: -2; inset: 0 auto 0 50%; width: 100vw; transform: translateX(-50%); overflow: hidden }
 .beams i { position: absolute; top: -10%; left: 50%; width: 34vw; height: 130%; margin-left: -17vw; clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%); background: linear-gradient(#ffffff3d, #ffffff00 85%); transform-origin: 50% 0; opacity: 0; transition: opacity .8s }
 .playing .beams i { opacity: 1; animation: sweep 3.4s ease-in-out infinite alternate }
@@ -147,11 +165,55 @@ main:has(.playing) { padding-bottom: 0 }
 
 summary { min-height: 32px; font-weight: 600; cursor: pointer }
 .count { margin: 0; font-weight: 600 }
-.preview { margin: 6px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--tint); overflow-wrap: anywhere }
 mark { border-radius: 4px; padding: 1px 4px; background: #bfeee0; color: inherit }
+
+/* Round 2 chat. */
+.story { position: sticky; top: 56px; z-index: 1; max-height: 60vh; overflow: auto }
+.chat-head { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; padding: 12px 16px; border-radius: 12px 12px 0 0; background: var(--ink); color: #fff }
+.chat-head span { font-size: 15px; color: #cfeee6 }
+.thread { display: flex; flex-direction: column; gap: 12px; min-height: 160px; padding: 16px; border-radius: 0 0 12px 12px; background: #fff; box-shadow: 0 8px 24px #17152b14 }
+.msg { max-width: 85%; padding: 10px 14px; border: 0; border-radius: 16px; font-weight: 400; text-align: left; overflow-wrap: anywhere; outline-offset: 2px; scroll-margin-top: 140px }
+.msg p { margin: 0 }
+.bot { align-self: flex-start; border-bottom-left-radius: 4px; background: #eceaf4 }
+.bot:focus { outline: none }
+.me { align-self: flex-end; border-bottom-right-radius: 4px; background: var(--pop); color: #fff }
+.me small { display: block; text-decoration: underline }
+.draft { border: 2px dashed var(--pop); background: var(--tint); color: var(--ink) }
+.me:not(.draft) mark { background: #ffffff30 }
+.clips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none }
+.clips li { padding: 2px 10px; border: 1px solid; border-radius: 6px; font-size: 15px }
+.typing { display: flex; gap: 6px; padding: 16px }
+.typing i { width: 8px; height: 8px; border-radius: 50%; background: #77738f; animation: wait 1s infinite }
+.typing i:nth-child(2) { animation-delay: .15s }
+.typing i:nth-child(3) { animation-delay: .3s }
+.replies { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end }
+.replies button { border-color: var(--pop); border-radius: 16px; text-align: left }
+.files { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 10px; align-items: start }
+.file { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px 12px; align-items: center; padding: 10px; border: 2px solid var(--line); border-radius: 10px; background: #fff; cursor: grab }
+.file.on { border-color: var(--pop); background: var(--tint) }
+.file > i { display: grid; place-items: center; height: 44px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 13px; font-style: normal; font-weight: 700 }
+.file-name { line-height: 1.3; overflow-wrap: anywhere }
+.file-name small { display: block }
+.file details { grid-column: 1 / -1 }
+.file summary { display: list-item; min-height: 32px; font-size: 15px }
+.file pre, .sheet { margin: 6px 0 0; padding: 10px; border-radius: 6px; background: #f4f3f9; overflow-x: auto; font-size: 14px }
+.file pre { font-family: Consolas, ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere }
+.sheet table { border-collapse: collapse; background: #fff }
+.sheet th, .sheet td { padding: 4px 8px; border: 1px solid #c9c6d8; text-align: left; white-space: nowrap }
+.composer { display: flex; flex: 1; gap: 10px; align-items: center }
+.composer:empty { display: none }
+.composer #reply { flex: 1; margin: 0 }
+.bar .composer .main { flex: none }
+.bar .composer .main:only-child { flex: 1 }
+.drop { display: flex; flex: 1; align-items: center; min-height: 48px; padding: 4px 12px; border: 2px dashed #77738f; border-radius: 8px; background: #fff; font-size: 15px; line-height: 1.3 }
+.drop span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere }
+.drop.over { border-color: var(--pop); background: #bfeee0 }
 .bar { position: sticky; bottom: 0; z-index: 1; margin: 24px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--tint); border-top: 1px solid var(--line) }
 
 @keyframes wait { 50% { opacity: .25 } }
+@keyframes zoom { from { transform: scale(1.7); opacity: 0 } }
+@keyframes flash { 12% { opacity: .85 } }
+@keyframes wait-bar { 50% { box-shadow: 0 0 46px #ffd166b0 } }
 @keyframes sweep { from { transform: rotate(-32deg) } to { transform: rotate(32deg) } }
 @keyframes rise { 10% { opacity: 1 } to { transform: translateY(-85vh); opacity: 0 } }
 @keyframes glow { 50% { text-shadow: 0 0 26px #ffd166 } }
@@ -168,6 +230,12 @@ mark { border-radius: 4px; padding: 1px 4px; background: #bfeee0; color: inherit
   .hero .lead { margin: 4px 0 0; font-size: 16px; line-height: 1.4 }
   .steps { margin-bottom: 8px }
   .card { margin: 12px 0; padding: 16px }
+  .story { top: 48px }
+  .file { grid-template-columns: 40px 1fr auto; gap: 6px 8px }
+  .file > i { height: 40px }
+  .file-name b { font-size: 15px }
+  .file button { min-height: 44px; padding: 6px 10px; font-size: 15px }
+  .bar .composer .main { padding-inline: 18px }
   .bar { gap: 10px }
   .bar .main { flex: 1 }
   .bar { flex-wrap: nowrap }

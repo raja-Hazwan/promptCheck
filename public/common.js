@@ -55,7 +55,7 @@ export const compare = (a) => el('div', { class: 'two' },
   el('section', { class: 'card good' }, el('h2', {}, '✓ Right'), el('p', {}, a.right)));
 
 export const facts = (a) => el('section', { class: 'card' }, el('h2', {}, 'The four checks'), el('ol', {},
-  el('li', {}, el('b', {}, 'Classify: '), `the report as received is ${a.cls}. It holds an IC number and an API key.`),
+  el('li', {}, el('b', {}, 'Classify: '), `the report as received is ${a.cls}. It holds an IC number and a password.`),
   el('li', {}, el('b', {}, 'Approved tool: '), a.tool + '. Remove Restricted data first.'),
-  el('li', {}, el('b', {}, 'Share the minimum: '), 'describe the task and leave blanks for names and figures.'),
+  el('li', {}, el('b', {}, 'Share the minimum: '), 'describe the task and leave blanks for names and figures. Never attach files with personal data, passwords or keys.'),
   el('li', {}, el('b', {}, 'Record the evidence: '), a.log.join(', ') + '.')));

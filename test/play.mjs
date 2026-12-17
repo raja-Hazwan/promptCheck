@@ -28,13 +28,15 @@ await call('save', b.token, { phase: 'clean', clean: ['a1', 'c3', 'junk', 5] });
 
 await host('next', { from: 'clean' });
 assert.equal((await call('save', a.token, { phase: 'clean', clean: [] })).status, 409, 'closed round is locked');
-const safe = ['an operations manager', 'one month of output from three wells', 'a valve arrived late', '[CLIENT] and [TOTAL]'];
-await call('save', a.token, { phase: 'prompt', cls: 3, tool: 2, log: [0, 2, 3, 5], fills: safe });
-await call('save', b.token, { phase: 'prompt', cls: 2, tool: 99, log: [1], fills: ['Contoh Energy Sdn Bhd', 'output of 2,790 bbl/d', 'a late valve', 'the rest, ask Ali'] });
+const safe = ['an operations manager', 'a monitoring system that went blank after an update', 'a renamed database column, and a storm is holding up the fix', '[CLIENT] and [OUTPUT]'];
+s = await call('state', a.token);
+assert.ok(s.files.length === 8 && !/leak|why/.test(JSON.stringify(s.files)), 'the files do not say which are safe');
+await call('save', a.token, { phase: 'prompt', cls: 3, tool: 2, log: [0, 2, 3, 5], fills: safe, files: ['q8', 's7', 'u6', 'w9'], step: 9 });
+await call('save', b.token, { phase: 'prompt', cls: 2, tool: 99, log: [1], fills: ['Contoh Petroleum Sdn Bhd', 'gas output of 52 MMscf/d', 'a renamed database column', 'the rest, ask Farid'], files: ['q8', 's7', 'r2', 'junk', 5], step: 99 });
 
 await host('next', { from: 'prompt' });
 s = await call('state', a.token); // Alpha reviews Beta
-assert.ok(s.mine.includes('three wells') && s.results.length === 0 && !/leaks|why/.test(JSON.stringify(s.next)), 'answers stay hidden until a prompt is checked');
+assert.ok(s.mine.includes('monitoring system') && s.results.length === 0 && !/leaks|why/.test(JSON.stringify(s.next)), 'answers stay hidden until a prompt is checked');
 const hunt = async (team, marks) => { // "none", or the first letters of the words to tap
   const now = await call('state', team.token);
   const flags = marks === 'none' ? [] : marks.map((m) => now.next.words.findIndex((w) => w.startsWith(m)));
@@ -46,19 +48,19 @@ assert.deepEqual([s.results[0].points, s.results[0].found, s.caught], [7, 2, 2],
 assert.equal((await call('check', a.token, { n: 0, flags: [1] })).status, 409, 'a prompt is checked only once');
 assert.equal((await hunt(a, ['srv', 'Demo', 'Fix'])).results[1].points, 8, 'a wrong tap costs 2');
 assert.equal((await hunt(a, 'none')).results[2].points, 0);
-s = await hunt(a, ['Contoh', '2,790', 'Ali']); // the last prompt is Beta's
+s = await hunt(a, ['Contoh', '52', 'Farid']); // the last prompt is Beta's
 assert.deepEqual([s.results[3].points, s.next, s.done], [20, null, true]);
 await hunt(b, ['Energy']);
 await call('save', b.token, { phase: 'hunt', n: 1, flags: [6] }); // not handed in before time runs out
 
 const r = await host('next', { from: 'hunt' });
 const by = Object.fromEntries(r.board.map((t) => [t.name, t]));
-assert.deepEqual([by.Alpha.clean, by.Alpha.prompt, by.Alpha.hunt, by.Alpha.total], [90, 60, 35, 185]);
-assert.deepEqual([by.Beta.clean, by.Beta.prompt, by.Beta.hunt, by.Beta.leaks], [5, 5, 8, 3]);
+assert.deepEqual([by.Alpha.clean, by.Alpha.prompt, by.Alpha.hunt, by.Alpha.total], [90, 80, 35, 205]);
+assert.deepEqual([by.Beta.clean, by.Beta.prompt, by.Beta.hunt, by.Beta.leaks], [5, 10, 8, 3]);
 assert.equal(by['<b>Gamma</b>'].total, 0);
 s = await call('state', a.token);
 assert.ok(s.hold && !s.score && !s.answers, 'phones wait while the winners are shown');
-await new Promise((ok) => setTimeout(ok, 15100));
+await new Promise((ok) => setTimeout(ok, 20100));
 assert.equal((await call('state', a.token)).place, 1);
 assert.equal((await host('reset')).teams, 0);
 console.log('All game checks passed');

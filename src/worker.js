@@ -2,9 +2,11 @@ import { DurableObject } from 'cloudflare:workers';
 import * as C from './content.js';
 
 const PHASES = ['lobby', 'clean', 'prompt', 'hunt', 'reveal'];
-const SECONDS = { clean: 180, prompt: 180, hunt: 120 };
-const SHOW_MS = 15000; // the presenter's winners show; phones keep quiet until it ends. Matches STEPS in public/host.js.
+const SECONDS = { clean: 180, prompt: 240, hunt: 120 };
+// Length of the presenter's winners show in milliseconds; phones keep quiet until it ends. Matches play() in public/host.js.
+const showTime = (teams) => 5000 + 5000 * Math.min(3, teams);
 const MAX_TEAMS = 120; // storage.put takes at most 128 keys at once
+const CHAT_STEPS = 10; // steps of the round 2 chat in public/chat.js
 const ITEMS = C.REPORT.flat().filter((x) => x.id);
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -79,6 +81,8 @@ function score(team, target) {
   const finished = team.fills.every((f) => f.length >= 3);
   if (finished) prompt += Math.max(0, 20 - leaks * 5);
 
+  prompt += Math.max(0, C.FILES.reduce((n, f) => n + (team.files.includes(f.id) ? (f.leak ? -5 : 5) : 0), 0));
+
   const hunt = cases(target).reduce((n, c, i) => n + judge(c, team.picks[i]).points, 0);
   return { clean, prompt, hunt, total: clean + prompt + hunt, leaks, finished };
 }
@@ -90,7 +94,7 @@ export class Game extends DurableObject {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.meta = (await ctx.storage.get('meta')) ?? { phase: 'lobby', endsAt: 0 };
-      this.teams = new Map([...(await ctx.storage.list({ prefix: 'team:' })).values()].map((t) => [t.id, { fills: ['', '', '', ''], picks: [], caught: 0, ...t }]));
+      this.teams = new Map([...(await ctx.storage.list({ prefix: 'team:' })).values()].map((t) => [t.id, { fills: ['', '', '', ''], files: [], step: 0, picks: [], caught: 0, ...t }]));
     });
   }
 
@@ -155,7 +159,7 @@ export class Game extends DurableObject {
     if ([...this.teams.values()].some((t) => t.name.toLowerCase() === name.toLowerCase())) throw new Fail(409, 'That name is taken. Try another.');
     const t = {
       id: crypto.randomUUID(), token: crypto.randomUUID(), name, ready: false,
-      clean: [], cls: null, tool: null, log: [], fills: ['', '', '', ''], flags: [], none: false, picks: [], caught: 0, target: null,
+      clean: [], cls: null, tool: null, log: [], fills: ['', '', '', ''], files: [], step: 0, flags: [], none: false, picks: [], caught: 0, target: null,
     };
     this.teams.set(t.id, t);
     await this.saveTeam(t);
@@ -172,6 +176,8 @@ export class Game extends DurableObject {
       t.tool = ints([b.tool], C.TOOLS.length)[0] ?? null;
       t.log = ints(b.log, C.LOGS.length);
       t.fills = C.QUESTIONS.map((_, i) => String(b.fills?.[i] ?? '').replace(/\s+/g, ' ').trim().slice(0, 160));
+      t.files = Array.isArray(b.files) ? C.FILES.map((f) => f.id).filter((id) => b.files.includes(id)) : [];
+      t.step = ints([b.step], CHAT_STEPS)[0] ?? 0;
     } else if (p === 'hunt') {
       this.pick(t, b);
       await this.saveTeam(t);
@@ -208,15 +214,13 @@ export class Game extends DurableObject {
     return this.teamView(t);
   }
 
-  plain() { return C.REPORT.map((l) => l.map((x) => x.t ?? x).join('')); }
-
   // Answers are only sent in the reveal phase.
   teamView(t) {
     const v = { ...this.base(), name: t.name, done: t.ready };
     const p = this.meta.phase;
     if (v.hold) return v;
     if (p === 'clean') Object.assign(v, { report: C.REPORT.map((l) => l.map((x) => (x.id ? { id: x.id, t: x.t } : x))), clean: t.clean });
-    if (p === 'prompt') Object.assign(v, { classes: C.CLASSES, tools: C.TOOLS, logs: C.LOGS, cls: t.cls, tool: t.tool, log: t.log, fills: t.fills, questions: C.QUESTIONS, parts: C.PARTS, report: this.plain() });
+    if (p === 'prompt') Object.assign(v, { classes: C.CLASSES, tools: C.TOOLS, logs: C.LOGS, cls: t.cls, tool: t.tool, log: t.log, fills: t.fills, questions: C.QUESTIONS, parts: C.PARTS, brief: C.BRIEF, reply: C.REPLY, step: t.step, attached: t.files, files: C.FILES.map(({ leak, why, ...f }) => f) });
     if (p === 'hunt' || p === 'reveal') {
       const all = cases(this.target(t)), n = t.picks.length;
       // Only prompts this team has already checked carry their answers.
@@ -225,7 +229,7 @@ export class Game extends DurableObject {
     }
     if (p === 'reveal') {
       const s = score(t, this.target(t));
-      Object.assign(v, { score: s, place: 1 + this.board().filter((x) => x.total > s.total).length, report: C.REPORT, clean: t.clean, answers: this.answers() });
+      Object.assign(v, { score: s, place: 1 + this.board().filter((x) => x.total > s.total).length, report: C.REPORT, clean: t.clean, attached: t.files, files: C.FILES.map(({ id, name, leak, why }) => ({ id, name, leak, why })), answers: this.answers() });
     }
     return v;
   }
@@ -263,7 +267,7 @@ export class Game extends DurableObject {
           t.target = pick && pick !== t ? pick.id : null;
         }
       });
-      this.meta = { phase, endsAt: SECONDS[phase] ? Date.now() + SECONDS[phase] * 1000 : 0, showUntil: phase === 'reveal' ? Date.now() + SHOW_MS : 0 };
+      this.meta = { phase, endsAt: SECONDS[phase] ? Date.now() + SECONDS[phase] * 1000 : 0, showUntil: phase === 'reveal' ? Date.now() + showTime(all.length) : 0 };
       await this.ctx.storage.put({ meta: this.meta, ...Object.fromEntries(all.map((t) => ['team:' + t.id, t])) });
     } else if (action === 'more') {
       if (this.meta.endsAt) {

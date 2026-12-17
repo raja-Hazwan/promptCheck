@@ -1,4 +1,5 @@
 import { el, $, show, api, device, tab, clock, compare, facts, hero } from './common.js';
+import { chat } from './chat.js';
 
 // Each tab plays as its own team. The device only remembers the last team, to offer it when a closed page is opened again.
 let key = tab.get('team'), phase = null, draft = null, timer = 0, sending = Promise.resolve();
@@ -76,7 +77,6 @@ function change(p, wait) {
 const bar = (...extra) => el('div', { class: 'foot bar' }, extra,
   el('button', { id: 'done', class: 'main', onclick: (e) => { draft.ready = true; e.currentTarget.textContent = '✓ Done'; save(); } }, draft.ready ? '✓ Done' : 'We’re done'),
   el('span', { id: 'saved', role: 'status' }));
-const report = (s) => el('details', { class: 'card' }, el('summary', {}, 'See the report'), s.report.map((l) => el('p', {}, l)));
 const toggle = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 const roomText = (s) => `${s.caught} leak${s.caught === 1 ? '' : 's'} caught by the room so far`;
@@ -107,40 +107,10 @@ const views = {
       el('div', { class: 'card paper' }, s.report.map((l) => el('p', {}, l.map((x) => (typeof x === 'string' ? x : bit(x)))))), bar()];
   },
 
-  // One question at a time, so nobody has to scroll a long form.
   prompt: (s) => {
-    draft = { cls: s.cls, tool: s.tool, log: s.log, fills: [...s.fills], ready: s.done };
-    const pick = (title, opts, k, many) => el('fieldset', { class: 'card' }, el('legend', {}, title), opts.map((o, i) => el('label', { class: 'opt' },
-      el('input', { type: many ? 'checkbox' : 'radio', name: k, checked: many ? draft[k].includes(i) : draft[k] === i, onchange: () => change({ [k]: many ? toggle(draft[k], i) : i }, 200) }), o)));
-    const preview = el('p', { class: 'preview' });
-    const paint = () => preview.replaceChildren(...s.parts.flatMap((p, i) => (i < draft.fills.length ? [p, el('mark', {}, draft.fills[i].trim() || '…')] : [p])));
-    const field = (q, i) => [el('label', { htmlFor: 'f' + i }, q), el('input', {
-      id: 'f' + i, maxLength: 160, value: draft.fills[i], autocomplete: 'off', enterKeyHint: i < 3 ? 'next' : 'done',
-      oninput: (e) => { draft.fills[i] = e.target.value; paint(); change({}, 600); },
-      onkeydown: (e) => { if (e.key === 'Enter') { const n = $('f' + (i + 1)); if (n) n.focus(); else e.target.blur(); } },
-    })];
-    paint();
-    const steps = [
-      pick('What class is the report as you received it?', s.classes, 'cls'),
-      pick('Which tool will you use for the cleaned version?', s.tools, 'tool'),
-      el('section', { class: 'card' }, el('h2', {}, 'Fill the gaps in your prompt'), s.questions.map(field), el('b', {}, 'Your prompt'), preview),
-      pick('What will you save in the usage log? Choose all that apply.', s.logs, 'log', true),
-    ];
-    let at = 0;
-    const count = el('p', { class: 'count', role: 'status' });
-    const back = el('button', { onclick: () => go(at - 1) }, 'Back'), next = el('button', { class: 'main', onclick: () => go(at + 1) }, 'Next');
-    const foot = bar(back, next), last = foot.querySelector('#done');
-    const go = (n) => {
-      at = n;
-      steps.forEach((x, i) => { x.hidden = i !== n; });
-      count.textContent = `Question ${n + 1} of ${steps.length}`;
-      back.hidden = !n;
-      next.hidden = n === steps.length - 1;
-      last.hidden = !next.hidden;
-      if (count.isConnected) count.scrollIntoView({ block: 'center' });
-    };
-    go(0);
-    return [hero('prompt', 'Write a safe prompt', 'Another team will check your work for leaks.'), count, ...steps, report(s), foot];
+    draft = { cls: s.cls, tool: s.tool, log: s.log, fills: [...s.fills], files: s.attached, step: s.step, ready: s.done };
+    const foot = bar();
+    return [hero('prompt', 'Write a safe prompt', 'Chat with the assistant, but give nothing away. Another team will check your prompt.'), chat(s, draft, change, foot), foot];
   },
 
   // Four prompts, one at a time. Each is marked as soon as the team checks it.
@@ -210,9 +180,14 @@ const views = {
       return hid ? el('span', { class: 'safe' }, x.t, el('small', {}, ' safe to keep')) : x.t;
     };
     const n = s.score.leaks;
-    return [hero('reveal', `${s.score.total} points, place ${s.place} of ${s.teams}`, n ? `Your prompt still had ${n} leak${n > 1 ? 's' : ''} in it.` : s.score.finished ? 'Your prompt had no leaks from the report.' : 'Your prompt was not finished, so it scored no points for safety.'),
-      el('div', { class: 'scores' }, [['Clean the report', s.score.clean, 90], ['Safe prompt', s.score.prompt, 60], ['Leak hunt', s.score.hunt, 50]].map(([t, got, of]) => el('div', {}, el('b', {}, String(got)), el('span', {}, `of ${of}`), t))),
+    const file = (f) => {
+      const on = s.attached.includes(f.id), ok = on !== !!f.leak;
+      return el('li', { class: ok ? 'hit' : 'miss' }, el('b', {}, `${ok ? '✓' : '✗'} ${f.name}: `), `${on ? 'you attached this' : 'you left this out'}. ${f.leak ? 'Not safe' : 'Safe and useful'}: ${f.why}.`);
+    };
+    return [hero('reveal', `${s.score.total} points, place ${s.place} of ${s.teams}`, n ? `Your prompt still had ${n} leak${n > 1 ? 's' : ''} in it.` : s.score.finished ? 'Your prompt had no leaks from the case.' : 'Your prompt was not finished, so it scored no points for safety.'),
+      el('div', { class: 'scores' }, [['Clean the report', s.score.clean, 90], ['Safe prompt', s.score.prompt, 80], ['Leak hunt', s.score.hunt, 50]].map(([t, got, of]) => el('div', {}, el('b', {}, String(got)), el('span', {}, `of ${of}`), t))),
       compare(s.answers), facts(s.answers),
+      el('section', { class: 'card' }, el('h2', {}, 'Your files, marked'), el('ul', { class: 'why' }, s.files.map(file))),
       el('details', { class: 'card' }, el('summary', {}, 'Your leak hunt, marked'), s.results.map((r) => [el('h3', {}, `${r.title}: ${r.points} of ${r.max}${r.checked ? '' : ' (not checked)'}`), marked(r)])),
       el('section', { class: 'card paper' }, el('h2', {}, 'The report, marked'), s.report.map((l) => el('p', {}, l.map(mark))))];
   },
